@@ -127,17 +127,18 @@ const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const fmtDay=s=>s===today()?'Today':pd(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?r3(n):NaN};
-const CATS=['Food','Transport','Apparel','Other'],MCATS=['Apparel','Transport','Food','Other'];
-const CCOL={Apparel:'#ffb547',Transport:'#ff8a4c',Food:'#5cc8ff',Other:'#3ef0b0'};
-const POT={Food:'weekly',Transport:'extras',Apparel:'extras',Other:'weekly'};
+const CATS=['Food','Transport','Apparel','Subs','Others'],MCATS=['Apparel','Transport','Food','Subs','Others'];
+const CCOL={Apparel:'#ffb547',Transport:'#ff8a4c',Food:'#5cc8ff',Subs:'#ff7eb6',Others:'#3ef0b0'};
+const POT={Food:'weekly',Transport:'extras',Apparel:'extras',Subs:'salary',Others:'salary'};
+const PLAB={weekly:'weekly',extras:'extras',salary:'salary'};
 const TABS=['week','month','history','owes','savings'];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const fresh=()=>({v:1,u:0,start:wkStart(today()),weekly:10,extras:50,salaryMin:200,entries:[],transfers:[],owes:[],months:{},cel:'',
-  m2:1,pots:[{id:'emergency',name:'Emergency fund',kind:'emergency',target:0},{id:'invest-india',name:'Investment · India',kind:'invest',target:0}]});
-const migrate=()=>{if(S.m2)return;S.pots=S.pots.filter(p=>!(p.id==='travel-india'&&!S.transfers.some(t=>t.pot===p.id)));S.pots.forEach(p=>{p.target=0});S.m2=1};
+  m2:1,m3:1,pots:[{id:'emergency',name:'Emergency fund',kind:'emergency',target:0},{id:'invest-india',name:'Investment · India',kind:'invest',target:0}]});
+const migrate=()=>{if(!S.m3){S.entries.forEach(e=>{if(e.cat==='Other')e.cat='Others'});S.m3=1}if(S.m2)return;S.pots=S.pots.filter(p=>!(p.id==='travel-india'&&!S.transfers.some(t=>t.pot===p.id)));S.pots.forEach(p=>{p.target=0});S.m2=1};
 let S=fresh();
-try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(fresh(),JSON.parse(raw),{m2:JSON.parse(raw).m2||0})}catch(e){}
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(fresh(),JSON.parse(raw),{m2:JSON.parse(raw).m2||0,m3:JSON.parse(raw).m3||0})}catch(e){}
 migrate();
 let tab='week',dir=1,mView=mk(today()),oweTab='me',sheet=null,draft=null,flow=null,syncMsg='Saved on this phone',synced=false,eraseArm=false;
 const prev={};
@@ -163,7 +164,7 @@ async function initSync(){
     const t=setTimeout(()=>{syncMsg='Saved on this phone (account not reachable yet)';paintSync()},10000);
     const snap=await r.get();clearTimeout(t);ref=r;
     const d=snap.exists?snap.data():null;
-    if(d&&typeof d.s==='string'&&(d.u||0)>(S.u||0)){const o=JSON.parse(d.s);S=Object.assign(fresh(),o,{m2:o.m2||0});migrate();saveLocal();synced=true;syncMsg='Saved on this phone + Claude account';render()}
+    if(d&&typeof d.s==='string'&&(d.u||0)>(S.u||0)){const o=JSON.parse(d.s);S=Object.assign(fresh(),o,{m2:o.m2||0,m3:o.m3||0});migrate();saveLocal();synced=true;syncMsg='Saved on this phone + Claude account';render()}
     else if(S.u){await push()}else{synced=true;syncMsg='Saved on this phone + Claude account'}
     paintSync();
   }catch(e){paintSync()}
@@ -188,13 +189,13 @@ function weeks(){
 function streak(W){let n=0;for(let i=W.length-2;i>=0;i--){if(W[i].left>=0)n++;else break}return n}
 function month(m){
   const inM=x=>mk(x.date)===m,E=S.entries.filter(inM),X=E.filter(e=>e.t==='exp'),T=S.transfers.filter(inM);
-  const wk=sum(X.filter(e=>e.pot==='weekly'),e=>e.amt),ex=sum(X.filter(e=>e.pot==='extras'),e=>e.amt);
+  const wk=sum(X.filter(e=>e.pot==='weekly'),e=>e.amt),ex=sum(X.filter(e=>e.pot==='extras'),e=>e.amt),sal=sum(X.filter(e=>e.pot==='salary'),e=>e.amt);
   const inc=sum(E.filter(e=>e.t==='inc'),e=>e.amt),top=sum(E.filter(e=>e.t==='top'),e=>e.amt);
   const inv=sum(T.filter(t=>potOf(t.pot).kind==='invest'),t=>t.amt),sav=sum(T,t=>t.amt)-inv;
-  const carryIn=(S.months[m]&&S.months[m].carryIn)||0,out=wk+ex+inv+sav;
-  const cats={};for(const c of CATS)cats[c]=sum(X.filter(e=>e.cat===c),e=>e.amt);cats.Other+=inv+sav;
+  const carryIn=(S.months[m]&&S.months[m].carryIn)||0,out=wk+ex+sal+inv+sav;
+  const cats={};for(const c of CATS)cats[c]=sum(X.filter(e=>e.cat===c),e=>e.amt);cats.Others+=inv+sav;
   const weeklyLeft=Math.max(0,S.weekly*sundays(m)-wk),extrasLeft=r3(S.extras-ex-top);
-  return {wk,ex,inc,top,inv,sav,carryIn,out:r3(out),cats,weeklyLeft,extrasLeft,remaining:r3(carryIn+inc-out),any:E.length+T.length>0};
+  return {wk,ex,sal,inc,top,inv,sav,carryIn,out:r3(out),cats,weeklyLeft,extrasLeft,remaining:r3(carryIn+inc-out),any:E.length+T.length>0};
 }
 
 /* ---------- effects ---------- */
@@ -230,10 +231,10 @@ function celebrateWeek(){
 const amtRow=(label,v,cls='',sub='')=>`<div class="row"><div>${esc(label)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</div><div class="r num ${cls}">${v}</div></div>`;
 function itemsOn(d){return [...S.entries.filter(e=>e.date===d).map(e=>({...e,k:'e'})),...S.transfers.filter(t=>t.date===d).map(t=>({...t,k:'t'}))].sort((a,b)=>(b.ts||0)-(a.ts||0))}
 function itemParts(x){
-  if(x.k==='t')return [ 'To '+potOf(x.pot).name,'Other · savings','−'+f3(x.amt),''];
+  if(x.k==='t')return [ 'To '+potOf(x.pot).name,'Others · savings','−'+f3(x.amt),''];
   if(x.t==='inc')return [x.note||'Income','Income','+'+f3(x.amt),'pos'];
   if(x.t==='top')return ['Top-up from extras','Weekly +, extras −',f3(x.amt),''];
-  return [x.note||x.cat,x.cat+' · '+(x.pot==='weekly'?'weekly':'extras'),'−'+f3(x.amt),''];
+  return [x.note||x.cat,x.cat+' · from '+(PLAB[x.pot]||x.pot),'−'+f3(x.amt),''];
 }
 function plainRow(x){const[l,s,v,c]=itemParts(x);return amtRow(l,v,c,s)}
 function swipeRow(x){const[l,s,v,c]=itemParts(x);return `<div class="sw" data-sw="del" data-v="${esc(x.id)}" data-k="${x.k}"><div class="act del">Delete</div><div class="fg"><div>${esc(l)}<div class="sub">${esc(s)}</div></div><div class="r num ${c}" style="font-weight:600">${v}</div></div></div>`}
@@ -286,9 +287,9 @@ function vMonth(){
   return `<div class="mnav"><button class="ic" aria-label="Previous month" data-a="mprev">‹</button><h1>${mName(mView)}</h1><button class="ic" aria-label="Next month" data-a="mnext" ${mView>=cur?'disabled style="opacity:.3"':''}>›</button></div>
   <div class="card ctr" style="background:linear-gradient(135deg,rgba(62,240,176,.16),rgba(43,199,232,.08));border-color:rgba(62,240,176,.4)"><div class="lab">Remaining</div><div class="big num ${m.remaining<0?'neg':''}"><span data-count="rem-${mView}" data-to="${m.remaining}" data-suf=" KD">${f3(m.remaining)} KD</span></div></div>
   <div class="card"><div class="lab" style="margin-bottom:10px">Where it went</div>${donut(m)}</div>
-  <div class="card"><div class="lab">Out this month</div>${amtRow('Weekly pot',f3(m.wk))}${amtRow('Extras',f3(m.ex))}${amtRow('Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
+  <div class="card"><div class="lab">Out this month</div>${amtRow('Weekly pot',f3(m.wk))}${amtRow('Extras',f3(m.ex))}${amtRow('From salary',f3(m.sal))}${amtRow('Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
   <div class="card"><div class="lab" style="margin-bottom:6px">Weekly spending</div>${weekBars(mView)}</div>
-  <div class="sub ctr">Other = emergency fund, travel pots and investment.</div>`;
+  <div class="sub ctr">Others also includes money you move into savings and investment.</div>`;
 }
 function vHistory(){
   const W=weeks(),lw=W.length>1?W[W.length-2]:null;
@@ -329,7 +330,7 @@ function vFlow(){
   if(flow.step==='sum'){
     const p=month(pm),roll=r3(p.remaining-p.weeklyLeft),done=S.months[m]&&S.months[m].rolled;
     return `<h1 class="ctr">${mName(pm)} summary</h1><div class="lab ctr" style="margin:-8px 0 14px">Shown because you added your salary</div>
-    <div class="card">${amtRow('Income','+'+f3(p.inc),'pos')}${p.carryIn?amtRow('Rolled in',f3(p.carryIn)):''}${amtRow('Invested',f3(p.inv))}${amtRow('Weekly spent',f3(p.wk))}${amtRow('Extras spent',f3(p.ex))}${amtRow('Saved to pots',f3(p.sav))}</div>
+    <div class="card">${amtRow('Income','+'+f3(p.inc),'pos')}${p.carryIn?amtRow('Rolled in',f3(p.carryIn)):''}${amtRow('Invested',f3(p.inv))}${amtRow('Weekly spent',f3(p.wk))}${amtRow('Extras spent',f3(p.ex))}${amtRow('From salary',f3(p.sal))}${amtRow('Saved to pots',f3(p.sav))}</div>
     <div class="card"><div class="lab">Left over</div>${amtRow('Weekly pot',f3(p.weeklyLeft),'pos','Rolls into next week by itself')}${amtRow('Extras',f3(p.extrasLeft),p.extrasLeft<0?'neg':'pos')}${amtRow('Unallocated',f3(roll-p.extrasLeft),roll-p.extrasLeft<0?'neg':'pos')}</div>
     ${done?`<button class="btn full pri" data-a="next">Next</button>`:`<button class="btn full pri" data-a="roll">${roll>=0?'Roll '+f3(roll)+' KD into '+mName(m):'Carry '+f3(-roll)+' KD shortfall into '+mName(m)}</button><button class="btn full ghost" style="margin-top:10px" data-a="next">Skip</button>`}`;
   }
@@ -359,7 +360,7 @@ function renderSheet(){
   let h='';const d=draft;
   if(sheet==='add'){
     h=`<div class="seg2"><button class="${d.kind==='exp'?'on':''}" data-a="kind" data-v="exp">Expense</button><button class="${d.kind==='inc'?'on':''}" data-a="kind" data-v="inc">Income</button></div>${amtIn()}`+
-    (d.kind==='exp'?`<div class="lab" style="margin-bottom:6px">Category</div>${chips('cat',CATS.map(c=>[c,c]),d.cat)}<div class="lab" style="margin-bottom:6px">Take it from</div><div class="seg2"><button class="${d.pot==='weekly'?'on':''}" data-a="pot" data-v="weekly">Weekly</button><button class="${d.pot==='extras'?'on':''}" data-a="pot" data-v="extras">Extras</button></div>`:'')+
+    (d.kind==='exp'?`<div class="lab" style="margin-bottom:6px">Category</div>${chips('cat',CATS.map(c=>[c,c]),d.cat)}<div class="lab" style="margin-bottom:6px">Take it from</div><div class="seg2"><button class="${d.pot==='weekly'?'on':''}" data-a="pot" data-v="weekly">Weekly</button><button class="${d.pot==='extras'?'on':''}" data-a="pot" data-v="extras">Extras</button><button class="${d.pot==='salary'?'on':''}" data-a="pot" data-v="salary">Salary</button></div>`:'')+
     `<div class="two">${field('note',d.kind==='exp'?'Note (optional)':'Source (e.g. Salary)')}${field('date','Date','date')}</div>`+
     (d.kind==='inc'?`<div class="sub" style="margin:-4px 0 12px">Income over ${f3(S.salaryMin)} KD opens last month's summary and payday.</div>`:'')+
     `<div class="err" id="err"></div><button class="btn full pri" data-a="saveadd">Save</button>`;
