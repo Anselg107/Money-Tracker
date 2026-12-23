@@ -296,7 +296,7 @@ function vHistory(){
   const dates=[...new Set([...S.entries.map(e=>e.date),...S.transfers.map(t=>t.date)])].sort().reverse().slice(0,60);
   return `<h1>History</h1>
   ${lw?`<div class="card"><div class="lab">Last week</div><div style="font-weight:600;margin:2px 0" class="num">${f3(lw.spent)} of ${f3(lw.avail)} KD spent</div><div class="sub ${lw.left>=0?'pos':'neg'}">${lw.left>=0?'+':''}${f3(lw.left)} KD rolled into this week</div></div>`:''}
-  <div class="card">${dates.length?dates.map(d=>`<div class="day">${fmtDay(d)}</div>${itemsOn(d).map(swipeRow).join('')}`).join('')+'<div class="hint">Swipe an entry left to delete it</div>':'<div class="empty">No entries yet. Add your first expense from This week.</div>'}</div>`;
+  <div class="card">${dates.length?dates.map(d=>`<div class="day">${fmtDay(d)}</div>${itemsOn(d).map(swipeRow).join('')}`).join('')+'<div class="hint">Tap an entry to edit it · swipe left to delete</div>':'<div class="empty">No entries yet. Add your first expense from This week.</div>'}</div>`;
 }
 function vOwes(){
   const L=S.owes.filter(o=>o.dir===oweTab&&!o.paid),tot=sum(L,o=>o.amt),settled=S.owes.filter(o=>o.dir===oweTab&&o.paid).length;
@@ -359,15 +359,15 @@ function renderSheet(){
   const el=$('#sheet');if(!sheet){el.innerHTML='';return}
   let h='';const d=draft;
   if(sheet==='add'){
-    h=`<div class="seg2"><button class="${d.kind==='exp'?'on':''}" data-a="kind" data-v="exp">Expense</button><button class="${d.kind==='inc'?'on':''}" data-a="kind" data-v="inc">Income</button></div>${amtIn()}`+
+    h=(d.edit?'<h2>Edit entry</h2>':'')+`<div class="seg2"><button class="${d.kind==='exp'?'on':''}" data-a="kind" data-v="exp">Expense</button><button class="${d.kind==='inc'?'on':''}" data-a="kind" data-v="inc">Income</button></div>${amtIn()}`+
     (d.kind==='exp'?`<div class="lab" style="margin-bottom:6px">Category</div>${chips('cat',CATS.map(c=>[c,c]),d.cat)}<div class="lab" style="margin-bottom:6px">Take it from</div><div class="seg2"><button class="${d.pot==='weekly'?'on':''}" data-a="pot" data-v="weekly">Weekly</button><button class="${d.pot==='extras'?'on':''}" data-a="pot" data-v="extras">Extras</button><button class="${d.pot==='salary'?'on':''}" data-a="pot" data-v="salary">Salary</button></div>`:'')+
     `<div class="two">${field('note',d.kind==='exp'?'Note (optional)':'Source (e.g. Salary)')}${field('date','Date','date')}</div>`+
     (d.kind==='inc'?`<div class="sub" style="margin:-4px 0 12px">Income over ${f3(S.salaryMin)} KD opens last month's summary and payday.</div>`:'')+
-    `<div class="err" id="err"></div><button class="btn full pri" data-a="saveadd">Save</button>`;
+    `<div class="err" id="err"></div><button class="btn full pri" data-a="saveadd">${d.edit?'Save changes':'Save'}</button>${d.edit?'<button class="btn full danger" style="margin-top:10px" data-a="editdel">Delete entry</button>':''}`;
   }else if(sheet==='cover'){
     h=`<h2>Weekly money ran out</h2><p>This week is <b class="num">${f3(d.amt)} KD</b> over. Cover it from the extras pot? If not, it comes out of next week.</p><div class="btns"><button class="btn pri" data-a="docover">Cover from extras</button><button class="btn ghost" data-a="close">Take from next week</button></div>`;
   }else if(sheet==='money'){
-    h=`<h2>Add money to a pot</h2>${chips('mpot',S.pots.map(p=>[p.id,p.name]),d.pot)}${amtIn()}<div class="two">${field('note','Note (optional)')}${field('date','Date','date')}</div><div class="err" id="err"></div><button class="btn full pri" data-a="savemoney">Save</button>`;
+    h=`<h2>${d.edit?'Edit savings entry':'Add money to a pot'}</h2>${chips('mpot',S.pots.map(p=>[p.id,p.name]),d.pot)}${amtIn()}<div class="two">${field('note','Note (optional)')}${field('date','Date','date')}</div><div class="err" id="err"></div><button class="btn full pri" data-a="savemoney">${d.edit?'Save changes':'Save'}</button>${d.edit?'<button class="btn full danger" style="margin-top:10px" data-a="editdel">Delete entry</button>':''}`;
   }else if(sheet==='pot'){
     h=`<h2>New pot</h2>${chips('pkind',[['travel','Travel'],['emergency','Emergency'],['invest','Investment']],d.kind)}${field('name','Name (e.g. Car fund)')}<div class="err" id="err"></div><button class="btn full pri" data-a="savepot">Create pot</button>`;
   }else if(sheet==='owe'){
@@ -387,6 +387,12 @@ function renderSheet(){
   }
   el.innerHTML=`<div class="ov" data-a="close"></div><div class="sheet" role="dialog" aria-modal="true">${h}</div>`;
 }
+function openEdit(id,k){
+  if(k==='t'){const t=S.transfers.find(x=>x.id===id);if(t)openS('money',{edit:id,k,pot:t.pot,amt:String(t.amt),note:t.note||'',date:t.date});return}
+  const e=S.entries.find(x=>x.id===id);if(!e)return;
+  if(e.t==='top')return openS('del',{id,k});
+  openS('add',{edit:id,k,kind:e.t,amt:String(e.amt),cat:e.cat||'Food',pot:e.pot||'weekly',note:e.note||'',date:e.date});
+}
 function openS(name,d){sheet=name;draft=d;eraseArm=false;renderSheet();setTimeout(()=>{const a=document.querySelector('.sheet .amt');if(a)a.focus()},80)}
 function closeS(){sheet=null;draft=null;renderSheet()}
 const err=t=>{const e=$('#err');if(e)e.textContent=t};
@@ -403,6 +409,7 @@ function act(a,v,b){
     case 'close':closeS();break;
     case 'saveadd':{
       const amt=num(d.amt);if(!(amt>0))return err('Enter an amount above zero.');if(!d.date)return err('Pick a date.');
+      if(d.edit){const o=S.entries.find(x=>x.id===d.edit);if(o){o.t=d.kind;o.amt=amt;o.date=d.date;o.note=d.note.trim();if(d.kind==='exp'){o.cat=d.cat;o.pot=d.pot}else{delete o.cat;delete o.pot}}save();closeS();render();toast('Entry updated');break}
       const e={id:nid(),t:d.kind,amt,date:d.date,note:d.note.trim(),ts:Date.now()};
       if(d.kind==='exp'){e.cat=d.cat;e.pot=d.pot}
       S.entries.push(e);save();closeS();
@@ -424,7 +431,9 @@ function act(a,v,b){
       S.owes.push({id:nid(),dir:d.dir,who:d.who.trim(),why:d.why.trim(),amt,date:d.date||today(),paid:false});oweTab=d.dir;save();closeS();render();break}
     case 'money':if(!S.pots.length)return openS('pot',{kind:'travel',name:'',target:''});openS('money',{pot:S.pots[0].id,amt:'',note:'',date:today()});break;
     case 'mpot':d.pot=v;renderSheet();break;
+    case 'editdel':openS('del',{id:d.edit,k:d.k});break;
     case 'savemoney':{const amt=num(d.amt);if(!(amt>0))return err('Enter an amount above zero.');
+      if(d.edit){const o=S.transfers.find(x=>x.id===d.edit);if(o){o.pot=d.pot;o.amt=amt;o.date=d.date||o.date;o.note=d.note.trim()}save();closeS();render();toast('Entry updated');break}
       const p=potOf(d.pot),before=potTotal(d.pot);
       S.transfers.push({id:nid(),pot:d.pot,amt,date:d.date||today(),note:d.note.trim(),ts:Date.now()});save();closeS();render();
       const after=potTotal(d.pot);
@@ -445,7 +454,7 @@ function act(a,v,b){
   }
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){e.preventDefault();act(b.dataset.a,b.dataset.v,b);return}
-  const r=e.target.closest('.sw');if(r&&!sheet){if(r.dataset.sw==='pot')openS('delpot',{id:r.dataset.v});else if(r.dataset.sw==='paid')openS('paidq',{id:r.dataset.v});else openS('del',{id:r.dataset.v,k:r.dataset.k})}});
+  const r=e.target.closest('.sw');if(r&&!sheet){if(r.dataset.sw==='pot')openS('delpot',{id:r.dataset.v});else if(r.dataset.sw==='paid')openS('paidq',{id:r.dataset.v});else openEdit(r.dataset.v,r.dataset.k)}});
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&draft)draft[f]=e.target.value});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)closeS()});
 
