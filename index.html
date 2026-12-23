@@ -183,7 +183,7 @@ function weeks(){
     const spent=sum(S.entries.filter(e=>e.t==='exp'&&e.pot==='weekly'&&inW(e)),e=>e.amt);
     const top=sum(S.entries.filter(e=>e.t==='top'&&inW(e)),e=>e.amt);
     const avail=S.weekly+carry,left=r3(avail-spent+top);
-    out.push({w,carry,avail,spent,top,left});carry=left;w=addDays(w,7);
+    out.push({w,carry,avail,spent,top,left});carry=Math.max(0,left);w=addDays(w,7);
   }
   return out;
 }
@@ -245,7 +245,7 @@ function vWeek(){
   const W=weeks(),c=W[W.length-1],used=c.spent-c.top,pct=c.avail>0?used/c.avail:1;
   const col=c.left<0||pct>=1?'#ff5d73':pct>=.8?'#ffb547':'#3ef0b0';
   const days=7-new Date().getDay(),n=streak(W);
-  const carry=c.carry>0?`Includes ${f3(c.carry)} KD rolled over`:c.carry<0?`${f3(-c.carry)} KD taken for last week's overspend`:'Fresh week';
+  const carry=c.left<0?`${f3(-c.left)} KD over · next week starts fresh at ${f3(S.weekly)} KD`:c.carry>0?`Includes ${f3(c.carry)} KD rolled over`:'Fresh week';
   const R=92,C=2*Math.PI*R,frac=c.left<0?1:c.avail>0?Math.max(0,Math.min(1,c.left/c.avail)):0,off=C*(1-frac);
   const m=month(mk(today())),eu=S.extras>0?Math.max(0,Math.min(1,(S.extras-m.extrasLeft)/S.extras)):1;
   const its=itemsOn(today());
@@ -306,7 +306,7 @@ function vHistory(){
   const W=weeks(),lw=W.length>1?W[W.length-2]:null;
   const dates=[...new Set([...S.entries.map(e=>e.date),...S.transfers.map(t=>t.date)])].sort().reverse().slice(0,60);
   return `<h1>History</h1>
-  ${lw?`<div class="card"><div class="lab">Last week</div><div style="font-weight:600;margin:2px 0" class="num">${f3(lw.spent)} of ${f3(lw.avail)} KD spent</div><div class="sub ${lw.left>=0?'pos':'neg'}">${lw.left>=0?'+':''}${f3(lw.left)} KD rolled into this week</div></div>`:''}
+  ${lw?`<div class="card"><div class="lab">Last week</div><div style="font-weight:600;margin:2px 0" class="num">${f3(lw.spent)} of ${f3(lw.avail)} KD spent</div><div class="sub ${lw.left>=0?'pos':'neg'}">${lw.left>=0?`+${f3(lw.left)} KD rolled into this week`:`${f3(-lw.left)} KD over · not carried into this week`}</div></div>`:''}
   <div class="card">${dates.length?dates.map(d=>`<div class="day">${fmtDay(d)}</div>${itemsOn(d).map(swipeRow).join('')}`).join('')+'<div class="hint">Tap an entry to edit it · swipe left to delete</div>':'<div class="empty">No entries yet. Add your first expense from This week.</div>'}</div>`;
 }
 function vOwes(){
