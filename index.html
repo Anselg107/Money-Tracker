@@ -144,6 +144,17 @@ migrate();
 let tab='week',dir=1,mView=mk(today()),oweTab='me',sheet=null,draft=null,flow=null,syncMsg='Saved on this phone',synced=false,eraseArm=false;
 const prev={};
 
+/* ---------- auto update (own website only) ---------- */
+const APP_V='20261223094734';
+function checkUpdate(){
+  if(location.protocol!=='https:')return;
+  fetch('./index.html?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+    const m=t.match(/APP_V='(\d+)'/);
+    if(m&&m[1]>APP_V){try{if(sessionStorage.getItem('upd')===m[1])return;sessionStorage.setItem('upd',m[1])}catch(e){}saveLocal();location.replace('./?v='+m[1])}
+  }).catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
+setTimeout(checkUpdate,1500);
 /* ---------- storage + account sync ---------- */
 let ref=null,pushing=false,dirty=false,tmr=null;
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
