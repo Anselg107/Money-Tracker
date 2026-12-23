@@ -235,7 +235,7 @@ function itemsOn(d){return [...S.entries.filter(e=>e.date===d).map(e=>({...e,k:'
 function itemParts(x){
   if(x.k==='t')return [ 'To '+potOf(x.pot).name,'Others · savings','−'+f3(x.amt),''];
   if(x.t==='inc')return [x.note||'Income','Income','+'+f3(x.amt),'pos'];
-  if(x.t==='top')return ['Top-up from extras','Weekly +, extras −',f3(x.amt),''];
+  if(x.t==='top')return ['Top-up from extras','Moved to weekly · delete if not needed','−'+f3(x.amt),''];
   return [x.note||x.cat,x.cat+' · from '+(PLAB[x.pot]||x.pot),'−'+f3(x.amt),''];
 }
 function plainRow(x){const[l,s,v,c]=itemParts(x);return amtRow(l,v,c,s)}
@@ -289,7 +289,7 @@ function vMonth(){
   return `<div class="mnav"><button class="ic" aria-label="Previous month" data-a="mprev">‹</button><h1>${mName(mView)}</h1><button class="ic" aria-label="Next month" data-a="mnext" ${mView>=cur?'disabled style="opacity:.3"':''}>›</button></div>
   <div class="card ctr" style="background:linear-gradient(135deg,rgba(62,240,176,.16),rgba(43,199,232,.08));border-color:rgba(62,240,176,.4)"><div class="lab">Remaining</div><div class="big num ${m.remaining<0?'neg':''}"><span data-count="rem-${mView}" data-to="${m.remaining}" data-suf=" KD">${f3(m.remaining)} KD</span></div></div>
   <div class="card"><div class="lab" style="margin-bottom:10px">Where it went</div>${donut(m)}</div>
-  <div class="card"><div class="lab">Out this month · tap a line to see its entries</div>${tapRow('weekly','Weekly pot',f3(m.wk))}${tapRow('extras','Extras',f3(m.ex))}${tapRow('salary','From salary',f3(m.sal))}${tapRow('saved','Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
+  <div class="card"><div class="lab">Out this month · tap a line to see its entries</div>${tapRow('weekly','Weekly pot',f3(m.wk))}${tapRow('extras','Extras',f3(m.ex+m.top))}${tapRow('salary','From salary',f3(m.sal))}${tapRow('saved','Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
   <div class="card"><div class="lab" style="margin-bottom:6px">Weekly spending</div>${weekBars(mView)}</div>
   <div class="sub ctr">Others also includes money you move into savings and investment.</div>`;
 }
@@ -399,6 +399,7 @@ function mlistItems(m,f){
   const E=S.entries.filter(e=>e.t==='exp'&&mk(e.date)===m).map(e=>({...e,k:'e'})),T=S.transfers.filter(t=>mk(t.date)===m).map(t=>({...t,k:'t'}));
   if(f==='saved')return T;
   if(f.startsWith('cat:')){const c=f.slice(4);return [...E.filter(e=>e.cat===c),...(c==='Others'?T:[])]}
+  if(f==='extras')return [...E.filter(e=>e.pot==='extras'),...S.entries.filter(e=>e.t==='top'&&mk(e.date)===m).map(e=>({...e,k:'e'}))];
   return E.filter(e=>e.pot===f);
 }
 function openEdit(id,k){
