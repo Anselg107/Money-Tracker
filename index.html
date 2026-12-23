@@ -76,6 +76,7 @@ h1{font-size:26px;line-height:1.1;margin:6px 0 14px;font-family:"Space Grotesk",
 .donut{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
 .donut svg{width:150px;height:150px;transform:rotate(-90deg)}
 .donut .seg{transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1)}
+.tap{cursor:pointer;border-radius:10px}.tap:active{background:rgba(255,255,255,.06)}.chev{color:var(--mute);margin-left:8px;font-weight:400}
 .lg{display:flex;justify-content:space-between;gap:8px;padding:6px 0;font-size:14.5px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
 .fig{position:relative;height:150px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
 @media(max-width:360px){.donut{grid-template-columns:1fr;justify-items:center}}
@@ -228,6 +229,7 @@ function celebrateWeek(){
 }
 
 /* ---------- views ---------- */
+const tapRow=(f,label,v)=>`<div class="row tap" data-a="mlist" data-v="${f}" role="button"><div>${esc(label)}</div><div class="r num">${v}<span class="chev">›</span></div></div>`;
 const amtRow=(label,v,cls='',sub='')=>`<div class="row"><div>${esc(label)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</div><div class="r num ${cls}">${v}</div></div>`;
 function itemsOn(d){return [...S.entries.filter(e=>e.date===d).map(e=>({...e,k:'e'})),...S.transfers.filter(t=>t.date===d).map(t=>({...t,k:'t'}))].sort((a,b)=>(b.ts||0)-(a.ts||0))}
 function itemParts(x){
@@ -269,7 +271,7 @@ function donut(m){
   const segs=tot>0?MCATS.map(c=>{const len=m.cats[c]/tot*C,s=`<circle class="seg" cx="75" cy="75" r="${R}" fill="none" stroke="${CCOL[c]}" stroke-width="20" stroke-dasharray="${Math.max(0,len-2)} ${C}" stroke-dashoffset="${-acc}"/>`;acc+=len;return s}).join(''):'';
   return `<div class="donut"><div style="position:relative;width:150px;height:150px"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${R}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="20"/>${segs}</svg>
   <div style="position:absolute;inset:0;display:grid;place-content:center;text-align:center"><div class="sub">Out</div><div class="num" style="font-weight:700;font-size:18px">${f3(m.out)}</div></div></div>
-  <div>${MCATS.map(c=>`<div class="lg"><span><i style="background:${CCOL[c]}"></i>${c}</span><b class="num">${f3(m.cats[c])}</b></div>`).join('')}</div></div>`;
+  <div>${MCATS.map(c=>`<div class="lg tap" data-a="mlist" data-v="cat:${c}" role="button"><span><i style="background:${CCOL[c]}"></i>${c}</span><b class="num">${f3(m.cats[c])}</b></div>`).join('')}</div></div>`;
 }
 function weekBars(mv){
   const all=weeks(),mStart=mv+'-01',mEnd=ds(new Date(+mv.slice(0,4),+mv.slice(5),0));
@@ -287,7 +289,7 @@ function vMonth(){
   return `<div class="mnav"><button class="ic" aria-label="Previous month" data-a="mprev">‹</button><h1>${mName(mView)}</h1><button class="ic" aria-label="Next month" data-a="mnext" ${mView>=cur?'disabled style="opacity:.3"':''}>›</button></div>
   <div class="card ctr" style="background:linear-gradient(135deg,rgba(62,240,176,.16),rgba(43,199,232,.08));border-color:rgba(62,240,176,.4)"><div class="lab">Remaining</div><div class="big num ${m.remaining<0?'neg':''}"><span data-count="rem-${mView}" data-to="${m.remaining}" data-suf=" KD">${f3(m.remaining)} KD</span></div></div>
   <div class="card"><div class="lab" style="margin-bottom:10px">Where it went</div>${donut(m)}</div>
-  <div class="card"><div class="lab">Out this month</div>${amtRow('Weekly pot',f3(m.wk))}${amtRow('Extras',f3(m.ex))}${amtRow('From salary',f3(m.sal))}${amtRow('Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
+  <div class="card"><div class="lab">Out this month · tap a line to see its entries</div>${tapRow('weekly','Weekly pot',f3(m.wk))}${tapRow('extras','Extras',f3(m.ex))}${tapRow('salary','From salary',f3(m.sal))}${tapRow('saved','Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
   <div class="card"><div class="lab" style="margin-bottom:6px">Weekly spending</div>${weekBars(mView)}</div>
   <div class="sub ctr">Others also includes money you move into savings and investment.</div>`;
 }
@@ -372,6 +374,12 @@ function renderSheet(){
     h=`<h2>New pot</h2>${chips('pkind',[['travel','Travel'],['emergency','Emergency'],['invest','Investment']],d.kind)}${field('name','Name (e.g. Car fund)')}<div class="err" id="err"></div><button class="btn full pri" data-a="savepot">Create pot</button>`;
   }else if(sheet==='owe'){
     h=`<h2>${d.dir==='me'?'Someone owes me':'I owe someone'}</h2><div class="seg2"><button class="${d.dir==='me'?'on':''}" data-a="odir" data-v="me">Owed to me</button><button class="${d.dir==='i'?'on':''}" data-a="odir" data-v="i">I owe</button></div>${amtIn()}<div class="two">${field('who','Person')}${field('why','Reason')}</div>${field('date','Date','date')}<div class="err" id="err"></div><button class="btn full pri" data-a="saveowe">Save</button>`;
+  }else if(sheet==='mlist'){
+    const L=mlistItems(d.m,d.f),tot=sum(L,x=>x.amt),T={weekly:'Weekly pot',extras:'Extras',salary:'From salary',saved:'Saved and invested'}[d.f]||d.f.slice(4);
+    const days=[...new Set(L.map(x=>x.date))].sort().reverse();
+    h=`<h2>${esc(T)} · ${mName(d.m)}</h2><div class="mid num" style="margin:-4px 0 6px">${f3(tot)} KD</div><div class="sub">${L.length} entr${L.length===1?'y':'ies'} · tap one to edit</div>
+    ${days.length?days.map(dd=>`<div class="day">${fmtDay(dd)}</div>${L.filter(x=>x.date===dd).sort((a,b)=>(b.ts||0)-(a.ts||0)).map(swipeRow).join('')}`).join(''):'<div class="empty">Nothing here this month.</div>'}
+    <button class="btn full ghost" style="margin-top:14px" data-a="close">Close</button>`;
   }else if(sheet==='delpot'){
     const p=potOf(d.id),v=potTotal(d.id),n=S.transfers.filter(t=>t.pot===d.id).length;h=`<h2>Delete ${esc(p.name)}?</h2><p class="lab">${n?`Its ${n} entr${n>1?'ies':'y'} (<span class="num">${f3(v)} KD</span>) will be deleted too. `:''}This can't be undone.</p><div class="btns"><button class="btn danger" data-a="dodelpot">Delete pot</button><button class="btn ghost" data-a="close">Cancel</button></div>`;
   }else if(sheet==='paidq'){
@@ -386,6 +394,12 @@ function renderSheet(){
     <button class="btn full danger" data-a="erase">${eraseArm?'Tap again to erase everything':'Erase all data'}</button>`;
   }
   el.innerHTML=`<div class="ov" data-a="close"></div><div class="sheet" role="dialog" aria-modal="true">${h}</div>`;
+}
+function mlistItems(m,f){
+  const E=S.entries.filter(e=>e.t==='exp'&&mk(e.date)===m).map(e=>({...e,k:'e'})),T=S.transfers.filter(t=>mk(t.date)===m).map(t=>({...t,k:'t'}));
+  if(f==='saved')return T;
+  if(f.startsWith('cat:')){const c=f.slice(4);return [...E.filter(e=>e.cat===c),...(c==='Others'?T:[])]}
+  return E.filter(e=>e.pot===f);
 }
 function openEdit(id,k){
   if(k==='t'){const t=S.transfers.find(x=>x.id===id);if(t)openS('money',{edit:id,k,pot:t.pot,amt:String(t.amt),note:t.note||'',date:t.date});return}
@@ -431,6 +445,7 @@ function act(a,v,b){
       S.owes.push({id:nid(),dir:d.dir,who:d.who.trim(),why:d.why.trim(),amt,date:d.date||today(),paid:false});oweTab=d.dir;save();closeS();render();break}
     case 'money':if(!S.pots.length)return openS('pot',{kind:'travel',name:'',target:''});openS('money',{pot:S.pots[0].id,amt:'',note:'',date:today()});break;
     case 'mpot':d.pot=v;renderSheet();break;
+    case 'mlist':openS('mlist',{m:mView,f:v});break;
     case 'editdel':openS('del',{id:d.edit,k:d.k});break;
     case 'savemoney':{const amt=num(d.amt);if(!(amt>0))return err('Enter an amount above zero.');
       if(d.edit){const o=S.transfers.find(x=>x.id===d.edit);if(o){o.pot=d.pot;o.amt=amt;o.date=d.date||o.date;o.note=d.note.trim()}save();closeS();render();toast('Entry updated');break}
@@ -454,7 +469,7 @@ function act(a,v,b){
   }
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){e.preventDefault();act(b.dataset.a,b.dataset.v,b);return}
-  const r=e.target.closest('.sw');if(r&&!sheet){if(r.dataset.sw==='pot')openS('delpot',{id:r.dataset.v});else if(r.dataset.sw==='paid')openS('paidq',{id:r.dataset.v});else openEdit(r.dataset.v,r.dataset.k)}});
+  const r=e.target.closest('.sw');if(r&&(!sheet||sheet==='mlist')){if(r.dataset.sw==='pot')openS('delpot',{id:r.dataset.v});else if(r.dataset.sw==='paid')openS('paidq',{id:r.dataset.v});else openEdit(r.dataset.v,r.dataset.k)}});
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&draft)draft[f]=e.target.value});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)closeS()});
 
