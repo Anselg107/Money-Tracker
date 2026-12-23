@@ -298,7 +298,6 @@ function vMonth(){
   <div class="card ctr" style="background:linear-gradient(135deg,rgba(62,240,176,.16),rgba(43,199,232,.08));border-color:rgba(62,240,176,.4)"><div class="lab">Remaining</div><div class="big num ${m.remaining<0?'neg':''}"><span data-count="rem-${mView}" data-to="${m.remaining}" data-suf=" KD">${f3(m.remaining)} KD</span></div></div>
   <div class="card"><div class="lab" style="margin-bottom:10px">Where it went</div>${donut(m)}</div>
   <div class="card"><div class="lab">Out this month · tap a line to see its entries</div>${tapRow('weekly','Weekly pot',f3(m.wk))}${tapRow('extras','Extras',f3(m.ex),m.ex>S.extras?`${f3(m.ex-S.extras)} KD over the ${f3(S.extras)} KD limit`:`${f3(S.extras-m.ex)} KD left of ${f3(S.extras)} KD`,m.ex>S.extras?'neg':'pos')}${tapRow('salary','From salary',f3(m.sal))}${tapRow('saved','Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
-  <div class="card"><div class="lab" style="margin-bottom:4px">Weekly results</div>${weekList(mView)}</div>
   <div class="card"><div class="lab" style="margin-bottom:6px">Weekly spending</div>${weekBars(mView)}</div>
   <div class="sub ctr">Others also includes money you move into savings and investment.</div>`;
 }
