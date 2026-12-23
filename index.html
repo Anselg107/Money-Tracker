@@ -136,10 +136,10 @@ const TABS=['week','month','history','owes','savings'];
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const fresh=()=>({v:1,u:0,start:wkStart(today()),weekly:10,extras:50,salaryMin:200,entries:[],transfers:[],owes:[],months:{},cel:'',
-  m2:1,m3:1,pots:[{id:'emergency',name:'Emergency fund',kind:'emergency',target:0},{id:'invest-india',name:'Investment · India',kind:'invest',target:0}]});
-const migrate=()=>{if(!S.m3){S.entries.forEach(e=>{if(e.cat==='Other')e.cat='Others'});S.m3=1}if(S.m2)return;S.pots=S.pots.filter(p=>!(p.id==='travel-india'&&!S.transfers.some(t=>t.pot===p.id)));S.pots.forEach(p=>{p.target=0});S.m2=1};
+  m2:1,m3:1,m4:1,pots:[{id:'emergency',name:'Emergency fund',kind:'emergency',target:0},{id:'invest-india',name:'Investment · India',kind:'invest',target:0}]});
+const migrate=()=>{if(!S.m4){S.entries=S.entries.filter(e=>e.t!=='top');S.m4=1}if(!S.m3){S.entries.forEach(e=>{if(e.cat==='Other')e.cat='Others'});S.m3=1}if(S.m2)return;S.pots=S.pots.filter(p=>!(p.id==='travel-india'&&!S.transfers.some(t=>t.pot===p.id)));S.pots.forEach(p=>{p.target=0});S.m2=1};
 let S=fresh();
-try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(fresh(),JSON.parse(raw),{m2:JSON.parse(raw).m2||0,m3:JSON.parse(raw).m3||0})}catch(e){}
+try{const raw=localStorage.getItem(KEY);if(raw&&!JSON.parse(raw).m4)setTimeout(()=>save(),0);if(raw)S=Object.assign(fresh(),JSON.parse(raw),{m2:JSON.parse(raw).m2||0,m3:JSON.parse(raw).m3||0,m4:JSON.parse(raw).m4||0})}catch(e){}
 migrate();
 let tab='week',dir=1,mView=mk(today()),oweTab='me',sheet=null,draft=null,flow=null,syncMsg='Saved on this phone',synced=false,eraseArm=false;
 const prev={};
@@ -165,7 +165,7 @@ async function initSync(){
     const t=setTimeout(()=>{syncMsg='Saved on this phone (account not reachable yet)';paintSync()},10000);
     const snap=await r.get();clearTimeout(t);ref=r;
     const d=snap.exists?snap.data():null;
-    if(d&&typeof d.s==='string'&&(d.u||0)>(S.u||0)){const o=JSON.parse(d.s);S=Object.assign(fresh(),o,{m2:o.m2||0,m3:o.m3||0});migrate();saveLocal();synced=true;syncMsg='Saved on this phone + Claude account';render()}
+    if(d&&typeof d.s==='string'&&(d.u||0)>(S.u||0)){const o=JSON.parse(d.s);S=Object.assign(fresh(),o,{m2:o.m2||0,m3:o.m3||0,m4:o.m4||0});migrate();saveLocal();synced=true;syncMsg='Saved on this phone + Claude account';render()}
     else if(S.u){await push()}else{synced=true;syncMsg='Saved on this phone + Claude account'}
     paintSync();
   }catch(e){paintSync()}
@@ -229,7 +229,7 @@ function celebrateWeek(){
 }
 
 /* ---------- views ---------- */
-const tapRow=(f,label,v)=>`<div class="row tap" data-a="mlist" data-v="${f}" role="button"><div>${esc(label)}</div><div class="r num">${v}<span class="chev">›</span></div></div>`;
+const tapRow=(f,label,v,sub='',sc='')=>`<div class="row tap" data-a="mlist" data-v="${f}" role="button"><div>${esc(label)}${sub?`<div class="sub ${sc}">${esc(sub)}</div>`:''}</div><div class="r num">${v}<span class="chev">›</span></div></div>`;
 const amtRow=(label,v,cls='',sub='')=>`<div class="row"><div>${esc(label)}${sub?`<div class="sub">${esc(sub)}</div>`:''}</div><div class="r num ${cls}">${v}</div></div>`;
 function itemsOn(d){return [...S.entries.filter(e=>e.date===d).map(e=>({...e,k:'e'})),...S.transfers.filter(t=>t.date===d).map(t=>({...t,k:'t'}))].sort((a,b)=>(b.ts||0)-(a.ts||0))}
 function itemParts(x){
@@ -250,7 +250,7 @@ function vWeek(){
   const m=month(mk(today())),eu=S.extras>0?Math.max(0,Math.min(1,(S.extras-m.extrasLeft)/S.extras)):1;
   const its=itemsOn(today());
   return `<h1>This week</h1>
-  ${c.left<0?`<div class="note"><b>${f3(-c.left)} KD over this week.</b><button class="btn full" style="margin-top:10px" data-a="cover">Cover it from extras</button></div>`:''}
+  ${c.left<0?`<div class="note"><b>${f3(-c.left)} KD over this week.</b><div class="sub" style="margin-top:4px">It will be taken from next week.</div></div>`:''}
   <div class="card ctr" style="--rc:${col}">
     <div class="ring"><svg viewBox="0 0 220 220"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="${c.left<0?'#ff5d73':pct>=.8?'#ff8a4c':'#2bc7e8'}"/></linearGradient></defs>
       <circle cx="110" cy="110" r="${R}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="16"/>
@@ -260,8 +260,8 @@ function vWeek(){
     ${n>0?`<div class="streak">${flame}${n}-week streak under budget</div>`:''}
   </div>
   <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="lab">Extras this month</div><div class="lab">of ${f3(S.extras)} KD</div></div>
-  <div class="mid num ${m.extrasLeft<0?'neg':''}" style="margin-top:4px"><span data-count="ex" data-to="${m.extrasLeft}" data-suf=" KD left">${f3(m.extrasLeft)} KD left</span></div>
-  <div class="bar"><i data-grow="ex" data-to="${eu*100}%" style="width:${eu*100}%;background:linear-gradient(90deg,#ffb547,#ff8a4c);box-shadow:0 0 12px rgba(255,181,71,.5)"></i></div><div class="sub">Petrol, apparel and backup for the week</div></div>
+  <div class="mid num ${m.extrasLeft<0?'neg':''}" style="margin-top:4px">${m.extrasLeft<0?`<span data-count="exo" data-to="${-m.extrasLeft}" data-suf=" KD over">${f3(-m.extrasLeft)} KD over</span>`:`<span data-count="ex" data-to="${m.extrasLeft}" data-suf=" KD left">${f3(m.extrasLeft)} KD left</span>`}</div>
+  <div class="bar"><i data-grow="ex" data-to="${eu*100}%" style="width:${eu*100}%;background:linear-gradient(90deg,#ffb547,#ff8a4c);box-shadow:0 0 12px rgba(255,181,71,.5)"></i></div><div class="sub">Petrol, apparel and bigger purchases</div></div>
   <div class="card"><div class="lab">Today</div>${its.length?its.map(plainRow).join(''):'<div class="empty">Nothing added today.</div>'}</div>
   <div class="btns"><button class="btn pri" data-a="add" data-v="exp">+ Expense</button><button class="btn" data-a="add" data-v="inc">+ Income</button></div>
   <div class="hint">Swipe left or right to change tabs</div>`;
@@ -272,6 +272,14 @@ function donut(m){
   return `<div class="donut"><div style="position:relative;width:150px;height:150px"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${R}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="20"/>${segs}</svg>
   <div style="position:absolute;inset:0;display:grid;place-content:center;text-align:center"><div class="sub">Out</div><div class="num" style="font-weight:700;font-size:18px">${f3(m.out)}</div></div></div>
   <div>${MCATS.map(c=>`<div class="lg tap" data-a="mlist" data-v="cat:${c}" role="button"><span><i style="background:${CCOL[c]}"></i>${c}</span><b class="num">${f3(m.cats[c])}</b></div>`).join('')}</div></div>`;
+}
+function weekList(mv){
+  const mStart=mv+'-01',mEnd=ds(new Date(+mv.slice(0,4),+mv.slice(5),0));
+  const W=weeks().filter(w=>w.w<=mEnd&&addDays(w.w,6)>=mStart);
+  if(!W.length)return '<div class="empty">No weeks tracked in this month yet.</div>';
+  const dd=s=>pd(s).getDate()+' '+MN[pd(s).getMonth()].slice(0,3);
+  return W.map((w,i)=>{const r=r3(S.weekly-w.spent),cur=w.w===wkStart(today());
+    return `<div class="row"><div>Week ${i+1}${cur?' · this week':''}<div class="sub">${dd(w.w)} – ${dd(addDays(w.w,6))} · spent ${f3(w.spent)}</div></div><div class="r num ${r<0?'neg':'pos'}">${r>0?'+':''}${f3(r)} KD</div></div>`}).join('');
 }
 function weekBars(mv){
   const all=weeks(),mStart=mv+'-01',mEnd=ds(new Date(+mv.slice(0,4),+mv.slice(5),0));
@@ -289,7 +297,8 @@ function vMonth(){
   return `<div class="mnav"><button class="ic" aria-label="Previous month" data-a="mprev">‹</button><h1>${mName(mView)}</h1><button class="ic" aria-label="Next month" data-a="mnext" ${mView>=cur?'disabled style="opacity:.3"':''}>›</button></div>
   <div class="card ctr" style="background:linear-gradient(135deg,rgba(62,240,176,.16),rgba(43,199,232,.08));border-color:rgba(62,240,176,.4)"><div class="lab">Remaining</div><div class="big num ${m.remaining<0?'neg':''}"><span data-count="rem-${mView}" data-to="${m.remaining}" data-suf=" KD">${f3(m.remaining)} KD</span></div></div>
   <div class="card"><div class="lab" style="margin-bottom:10px">Where it went</div>${donut(m)}</div>
-  <div class="card"><div class="lab">Out this month · tap a line to see its entries</div>${tapRow('weekly','Weekly pot',f3(m.wk))}${tapRow('extras','Extras',f3(m.ex+m.top))}${tapRow('salary','From salary',f3(m.sal))}${tapRow('saved','Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
+  <div class="card"><div class="lab">Out this month · tap a line to see its entries</div>${tapRow('weekly','Weekly pot',f3(m.wk))}${tapRow('extras','Extras',f3(m.ex),m.ex>S.extras?`${f3(m.ex-S.extras)} KD over the ${f3(S.extras)} KD limit`:`${f3(S.extras-m.ex)} KD left of ${f3(S.extras)} KD`,m.ex>S.extras?'neg':'pos')}${tapRow('salary','From salary',f3(m.sal))}${tapRow('saved','Saved and invested',f3(m.inv+m.sav))}${m.carryIn?amtRow('Rolled in from '+mName(mShift(mView,-1)),(m.carryIn>0?'+':'')+f3(m.carryIn),'pos'):''}</div>
+  <div class="card"><div class="lab" style="margin-bottom:4px">Weekly result vs ${f3(S.weekly)} KD</div>${weekList(mView)}</div>
   <div class="card"><div class="lab" style="margin-bottom:6px">Weekly spending</div>${weekBars(mView)}</div>
   <div class="sub ctr">Others also includes money you move into savings and investment.</div>`;
 }
@@ -430,7 +439,6 @@ function act(a,v,b){
       S.entries.push(e);save();closeS();
       if(d.kind==='inc'&&amt>S.salaryMin){const m=mk(d.date);flow={m,step:month(mShift(m,-1)).any?'sum':'pay'};render(true);scrollTo(0,0);break}
       render();toast(d.kind==='inc'?`+${f3(amt)} KD added`:`${f3(amt)} KD saved`);
-      if(e.t==='exp'&&e.pot==='weekly'&&wkStart(e.date)===wkStart(today())){const c=weeks().pop();if(c.left<0)openS('cover',{amt:-c.left})}
       break;}
     case 'cover':{const c=weeks().pop();if(c.left<0)openS('cover',{amt:-c.left});break}
     case 'docover':S.entries.push({id:nid(),t:'top',amt:r3(d.amt),date:today(),ts:Date.now()});save();closeS();render();break;
